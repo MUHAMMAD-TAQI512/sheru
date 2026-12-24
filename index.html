@@ -190,6 +190,11 @@
         return 'https://mstudios.pages.dev/♧#studio/' + h + '/' + h;
       }
 
+      function getGamePortalUrl(name) {
+        var encodedName = String(name || '').trim().split(/\s+/).map(encodeURIComponent).join('+');
+        return 'https://sheru.pages.dev/1#sheru+' + encodedName;
+      }
+
       function getWebBuilderUrl(h) {
         return 'https://avelia3.pages.dev/🏛#' + h + '@' + h;
       }
@@ -484,6 +489,7 @@
         document.title = profile.studioTitle + ' — Created by ' + profile.displayName;
 
         var gameUrl = getGameBuilderUrl(profile.handle);
+        var gamePortalUrl = getGamePortalUrl(profile.displayName);
         var webUrl = getWebBuilderUrl(profile.handle);
         var liveUrl = getLiveUrl(profile.handle);
 
@@ -543,6 +549,7 @@
                   '<p style="font-size:0.875rem;color:#94a3b8;line-height:1.65;max-width:560px;margin-bottom:28px;">Launch interactive arcade, strategy, puzzle, and 3D worlds alongside full-featured web experiences directly from your unified studio workspace.</p>' +
                   '<div style="display:flex;flex-wrap:wrap;gap:12px;">' +
                     '<a href="' + esc(gameUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-lg btn-accent">Open Game Builder &#8599;</a>' +
+                    '<a href="' + esc(gamePortalUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-lg btn-outline">Play 50-Game Portal &#8599;</a>' +
                     '<a href="' + esc(webUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-lg btn-outline">Launch Web Builder &#8599;</a>' +
                     '<button type="button" id="copy-studio-btn" class="btn btn-lg btn-ghost">Copy Studio Link</button>' +
                   '</div>' +
@@ -613,6 +620,7 @@
                 '<div style="display:flex;flex-wrap:wrap;gap:10px;">' +
                   '<button type="button" id="copy-access-btn" class="btn btn-md btn-outline">Copy Studio URL</button>' +
                   '<a href="' + esc(gameUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-md btn-accent">Game Builder &#8599;</a>' +
+                  '<a href="' + esc(gamePortalUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-md btn-outline">50-Game Portal &#8599;</a>' +
                   '<a href="' + esc(webUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-md btn-white">Web Builder &#8599;</a>' +
                 '</div>' +
               '</div>' +
@@ -663,5 +671,4 @@
       render();
     })();
   </script>
-</body>
 </html>
