@@ -1,227 +1,505 @@
 /**
- * ============================================================
- *  AIK ADS SCRIPT v1.0
- *  Full-page YouTube Shorts ads for websites
- * ============================================================
+ * Full-Screen YouTube Shorts Ad Script (ads.js)
  *
- *  BEHAVIOR:
- *  1. Page load ke 15 minute baad full-screen ad overlay aayega
- *  2. Pehla ad AUTO-PLAY NAHI hoga — user ko khud play karna hoga
- *  3. User play kare (first press) ke baad:
- *      - 15 second baad next ad AUTOMATICALLY load + play hoga
- *      - Agar user dubara touch kare (video pause ho) → redirect
- *        to avelia.oneapp.dev OR m.taqi-studio.duckdns.org
- *  4. Redirect target randomly pick hota hai
+ * Usage: Add inside the <head> section of your website or game:
+ * <script src="ads.js"></script>
  *
- *  USAGE: <script src="ads.js"></script> in <head>
- * ============================================================
+ * Behavior:
+ * - Shows a full-screen YouTube Shorts ad when the user first visits the game/site.
+ * - Does NOT autoplay; the user manually presses Play.
+ * - First press (play) starts a 15-second auto-close timer.
+ * - Second touch/click (after play starts) opens avelia.oneapp.dev or m.taqi-studio.duckdns.org
+ *   in a new tab and dismisses the ad.
+ * - If the user does not click a second time, the ad closes automatically 15 seconds
+ *   after the first press.
+ * - Repeats every 15 minutes (persisted via localStorage and scheduled live in-session).
  */
 (function () {
-  'use strict';
+  "use strict";
 
-  /* ================= CONFIGURATION ================= */
+  // Prevent double initialization if script is accidentally included twice
+  if (window.__TA_SHORTS_ADS_LOADED__) return;
+  window.__TA_SHORTS_ADS_LOADED__ = true;
+
   var CONFIG = {
-    FIRST_AD_DELAY:      15 * 60 * 1000,  // 15 minutes before first ad
-    AUTO_ADVANCE_DELAY:  15 * 1000,        // 15 sec after play → next ad
-    PAUSE_CONFIRM_DELAY: 1500,             // 1.5s filter (ignores seeks)
-    REDIRECT_URLS: [
-      'https://avelia.oneapp.dev',
-      'https://m.taqi-studio.duckdns.org'
+    intervalMs: 15 * 60 * 1000, // 15 minutes between ads
+    autoCloseSeconds: 15, // Auto-close 15 seconds after first press/play
+    storageKeys: {
+      lastShown: "ta_shorts_ads_last_shown",
+      lastVideoIdx: "ta_shorts_ads_last_video_idx",
+    },
+    urls: {
+      avelia: "https://avelia.oneapp.dev",
+      taqiStudio: "https://m.taqi-studio.duckdns.org",
+    },
+    ads: [
+      {
+        id: "cF0Zy6w5xHI",
+        title: "AFTER USING M.TAQI-STUDIO",
+        url: "https://m.taqi-studio.duckdns.org",
+      },
+      {
+        id: "DzJEq4RoIXE",
+        title: "sheru bhai shorts, Create your own game builder by using sheru pages dev",
+        url: null, // randomly picks between avelia and taqi-studio
+      },
+      {
+        id: "kEILoCVvuIE",
+        title: "Create your own game builder",
+        url: null,
+      },
+      {
+        id: "s5zpNrf4WiE",
+        title: "Build your own game builder",
+        url: null,
+      },
+      {
+        id: "7rADaPl7nJA",
+        title: "\uD83C\uDFAEBuild Over 14,500 Games Easily with Avelia",
+        url: "https://avelia.oneapp.dev",
+      },
+      {
+        id: "X21B5-K7U9M",
+        title: "\uD83C\uDFAEBuild Over 14,500 Games Easily with Avelia",
+        url: "https://avelia.oneapp.dev",
+      },
     ],
-    VIDEO_IDS: [
-      'cF0Zy6w5xHI',
-      'DzJEq4RoIXE',
-      'kEILoCVvuIE',
-      's5zpNrf4WiE',
-      '7rADaPl7nJA',
-      'X21B5-K7U9M'
-    ]
   };
 
-  /* ================= STATE ================= */
   var state = {
-    adShown: false,
-    videoIndex: 0,
-    playDetected: false,
-    autoTimer: null,
-    pauseTimer: null,
-    redirecting: false,
-    overlay: null,
-    player: null
+    overlayEl: null,
+    player: null,
+    ytApiReady: false,
+    ytApiLoading: false,
+    ytCallbacks: [],
+    isOpen: false,
+    hasFirstPress: false,
+    remainingSeconds: CONFIG.autoCloseSeconds,
+    countdownTimer: null,
+    nextAdTimer: null,
+    previousBodyOverflow: "",
   };
 
-  /* ================= HELPERS ================= */
-  function pickRedirectUrl() {
-    return CONFIG.REDIRECT_URLS[
-      Math.floor(Math.random() * CONFIG.REDIRECT_URLS.length)
-    ];
-  }
-
-  function redirect() {
-    if (state.redirecting) return;
-    state.redirecting = true;
-    var url = pickRedirectUrl();
+  // Safe localStorage helpers (handles sandboxed iframes / private browsing)
+  function storageGet(key) {
     try {
-      window.location.href = url;
+      return window.localStorage.getItem(key);
     } catch (e) {
-      window.open(url, '_blank');
+      return null;
     }
   }
 
-  function loadYouTubeAPI(callback) {
-    if (window.YT && window.YT.Player) {
-      callback();
+  function storageSet(key, value) {
+    try {
+      window.localStorage.setItem(key, String(value));
+    } catch (e) {
+      // Ignore storage restrictions
+    }
+  }
+
+  function pickRandomFallbackUrl() {
+    return Math.random() < 0.5 ? CONFIG.urls.avelia : CONFIG.urls.taqiStudio;
+  }
+
+  function selectNextAd() {
+    var list = CONFIG.ads;
+    var lastIdx = parseInt(storageGet(CONFIG.storageKeys.lastVideoIdx), 10);
+    var idx = Math.floor(Math.random() * list.length);
+
+    if (list.length > 1 && !isNaN(lastIdx) && idx === lastIdx) {
+      idx = (idx + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
+    }
+
+    storageSet(CONFIG.storageKeys.lastVideoIdx, idx);
+    var chosen = list[idx];
+    return {
+      id: chosen.id,
+      title: chosen.title,
+      targetUrl: chosen.url || pickRandomFallbackUrl(),
+    };
+  }
+
+  function injectStyles() {
+    if (document.getElementById("ta-shorts-ads-style")) return;
+
+    var style = document.createElement("style");
+    style.id = "ta-shorts-ads-style";
+    style.textContent =
+      "#ta-shorts-ad-overlay{" +
+      "position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;" +
+      "background:rgba(8,8,12,0.96);z-index:2147483647;" +
+      "display:flex;flex-direction:column;align-items:center;justify-content:center;" +
+      "padding:14px;box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;" +
+      "opacity:0;transition:opacity 0.25s ease;touch-action:manipulation;" +
+      "}" +
+      "#ta-shorts-ad-overlay.ta-visible{opacity:1;}" +
+      ".ta-ad-shell{" +
+      "display:flex;flex-direction:column;align-items:center;width:100%;max-width:440px;max-height:100%;" +
+      "gap:10px;position:relative;z-index:2;" +
+      "}" +
+      ".ta-ad-topbar{" +
+      "width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;" +
+      "color:#fff;font-size:13px;line-height:1.2;" +
+      "}" +
+      ".ta-ad-meta{display:flex;align-items:center;gap:8px;min-width:0;flex:1;}" +
+      ".ta-ad-badge{" +
+      "background:#ff2d55;color:#fff;font-weight:700;font-size:10px;letter-spacing:0.6px;" +
+      "padding:3px 7px;border-radius:4px;flex-shrink:0;" +
+      "}" +
+      ".ta-ad-title{" +
+      "color:#f1f5f9;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;" +
+      "text-overflow:ellipsis;" +
+      "}" +
+      ".ta-ad-timer{" +
+      "background:rgba(255,255,255,0.14);color:#fff;font-size:12px;font-weight:600;" +
+      "padding:4px 10px;border-radius:999px;flex-shrink:0;white-space:nowrap;" +
+      "border:1px solid rgba(255,255,255,0.2);transition:opacity 0.2s ease;" +
+      "}" +
+      ".ta-ad-frame-wrap{" +
+      "position:relative;width:100%;aspect-ratio:9/16;" +
+      "max-height:calc(100vh - 108px);max-height:calc(100dvh - 108px);" +
+      "max-width:min(100%,calc((100vh - 108px) * 9 / 16));" +
+      "background:#000;border-radius:14px;overflow:hidden;" +
+      "box-shadow:0 18px 48px rgba(0,0,0,0.65);border:1px solid rgba(255,255,255,0.14);" +
+      "}" +
+      ".ta-ad-frame-wrap iframe,#ta-shorts-yt-player{" +
+      "position:absolute;inset:0;width:100%;height:100%;border:0;display:block;" +
+      "}" +
+      ".ta-ad-second-click-layer{" +
+      "position:fixed;inset:0;z-index:2147483647;display:none;cursor:pointer;" +
+      "background:transparent;-webkit-tap-highlight-color:transparent;" +
+      "}" +
+      ".ta-ad-second-click-layer.ta-active{display:block;}" +
+      ".ta-ad-hint{" +
+      "color:rgba(255,255,255,0.86);font-size:12px;text-align:center;" +
+      "background:rgba(255,255,255,0.1);padding:6px 14px;border-radius:999px;" +
+      "border:1px solid rgba(255,255,255,0.12);" +
+      "}";
+
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  function loadYouTubeApi(callback) {
+    if (window.YT && typeof window.YT.Player === "function") {
+      state.ytApiReady = true;
+      callback(true);
       return;
     }
-    var tag = document.createElement('script');
-    tag.src = 'https://www.youtube.com/iframe_api';
-    tag.async = true;
 
+    state.ytCallbacks.push(callback);
+
+    if (state.ytApiLoading) return;
+    state.ytApiLoading = true;
+
+    var prevReady = window.onYouTubeIframeAPIReady;
     window.onYouTubeIframeAPIReady = function () {
-      callback();
+      state.ytApiReady = true;
+      if (typeof prevReady === "function") {
+        try {
+          prevReady();
+        } catch (e) {
+          // Ignore errors in host page callback
+        }
+      }
+      var queue = state.ytCallbacks.slice();
+      state.ytCallbacks = [];
+      for (var i = 0; i < queue.length; i++) {
+        queue[i](true);
+      }
     };
 
-    var first = document.getElementsByTagName('script')[0];
-    if (first && first.parentNode) {
-      first.parentNode.insertBefore(tag, first);
+    var tag = document.createElement("script");
+    tag.src = "https://www.youtube.com/iframe_api";
+    tag.async = true;
+    tag.onerror = function () {
+      state.ytApiLoading = false;
+      var queue = state.ytCallbacks.slice();
+      state.ytCallbacks = [];
+      for (var i = 0; i < queue.length; i++) {
+        queue[i](false);
+      }
+    };
+
+    var firstScript = document.getElementsByTagName("script")[0];
+    if (firstScript && firstScript.parentNode) {
+      firstScript.parentNode.insertBefore(tag, firstScript);
     } else {
-      document.head.appendChild(tag);
+      (document.head || document.documentElement).appendChild(tag);
+    }
+
+    // Fallback timeout in case YouTube API is blocked or slow
+    setTimeout(function () {
+      if (!state.ytApiReady && state.ytCallbacks.length > 0) {
+        var queue = state.ytCallbacks.slice();
+        state.ytCallbacks = [];
+        for (var i = 0; i < queue.length; i++) {
+          queue[i](false);
+        }
+      }
+    }, 5000);
+  }
+
+  function clearTimers() {
+    if (state.countdownTimer) {
+      clearInterval(state.countdownTimer);
+      state.countdownTimer = null;
     }
   }
 
-  /* ================= OVERLAY UI ================= */
-  function createOverlay() {
-    var overlay = document.createElement('div');
-    overlay.id = 'aik-ad-overlay';
-    overlay.style.cssText =
-      'position:fixed;top:0;left:0;width:100vw;height:100vh;' +
-      'background:#000;z-index:2147483647;' +
-      'display:flex;align-items:center;justify-content:center;' +
-      'padding:0;margin:0;box-sizing:border-box;overflow:hidden;';
-
-    // "Ad" badge (top-left)
-    var badge = document.createElement('div');
-    badge.style.cssText =
-      'position:absolute;top:8px;left:8px;' +
-      'background:rgba(0,0,0,0.65);color:#fff;' +
-      'font-size:11px;font-family:Arial,sans-serif;' +
-      'padding:3px 8px;border-radius:3px;' +
-      'pointer-events:none;z-index:10;';
-    badge.textContent = 'Ad';
-    overlay.appendChild(badge);
-
-    // Player container
-    var container = document.createElement('div');
-    container.id = 'aik-ad-container';
-    container.style.cssText = 'width:100%;height:100%;';
-    overlay.appendChild(container);
-
-    document.body.appendChild(overlay);
-    return overlay;
+  function scheduleNextAd(delayMs) {
+    if (state.nextAdTimer) {
+      clearTimeout(state.nextAdTimer);
+      state.nextAdTimer = null;
+    }
+    var safeDelay = Math.max(0, delayMs);
+    state.nextAdTimer = setTimeout(function () {
+      showAd();
+    }, safeDelay);
   }
 
-  /* ================= VIDEO MOUNT ================= */
-  function mountVideo(autoPlay) {
-    var container = document.getElementById('aik-ad-container');
-    if (!container) return;
+  function closeAd() {
+    if (!state.isOpen) return;
+    state.isOpen = false;
+    clearTimers();
 
-    var videoId = CONFIG.VIDEO_IDS[
-      state.videoIndex % CONFIG.VIDEO_IDS.length
-    ];
+    if (state.player && typeof state.player.destroy === "function") {
+      try {
+        state.player.destroy();
+      } catch (e) {
+        // Ignore teardown issues
+      }
+    }
+    state.player = null;
 
-    container.innerHTML = '';
-    var playerDiv = document.createElement('div');
-    playerDiv.id = 'aik-ad-player';
-    playerDiv.style.cssText = 'width:100%;height:100%;';
-    container.appendChild(playerDiv);
+    if (state.overlayEl) {
+      var el = state.overlayEl;
+      state.overlayEl = null;
+      el.classList.remove("ta-visible");
+      setTimeout(function () {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }, 260);
+    }
 
-    // Reset flag for new video
-    state.playDetected = false;
+    if (document.body) {
+      document.body.style.overflow = state.previousBodyOverflow;
+    }
 
-    state.player = new window.YT.Player('aik-ad-player', {
-      videoId: videoId,
-      width: '100%',
-      height: '100%',
-      playerVars: {
-        autoplay: autoPlay ? 1 : 0,   // First ad: NO autoplay
+    storageSet(CONFIG.storageKeys.lastShown, Date.now());
+    scheduleNextAd(CONFIG.intervalMs);
+  }
+
+  function activateSecondPress(targetUrl, timerEl, hintEl, clickLayerEl) {
+    if (state.hasFirstPress || !state.isOpen) return;
+    state.hasFirstPress = true;
+    state.remainingSeconds = CONFIG.autoCloseSeconds;
+
+    if (timerEl) {
+      timerEl.style.opacity = "1";
+      timerEl.textContent = "Closing in " + state.remainingSeconds + "s";
+    }
+    if (hintEl) {
+      hintEl.textContent = "Tap anywhere to visit • Auto-closes in " + state.remainingSeconds + "s";
+    }
+
+    // Enable transparent full-screen layer so the 2nd touch/click is reliably captured
+    // even when tapping directly over the YouTube iframe.
+    if (clickLayerEl) {
+      clickLayerEl.classList.add("ta-active");
+      clickLayerEl.addEventListener(
+        "click",
+        function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          window.open(targetUrl, "_blank", "noopener,noreferrer");
+          closeAd();
+        },
+        { once: true }
+      );
+    }
+
+    state.countdownTimer = setInterval(function () {
+      state.remainingSeconds -= 1;
+      if (state.remainingSeconds <= 0) {
+        closeAd();
+        return;
+      }
+      if (timerEl) {
+        timerEl.textContent = "Closing in " + state.remainingSeconds + "s";
+      }
+      if (hintEl) {
+        hintEl.textContent = "Tap anywhere to visit • Auto-closes in " + state.remainingSeconds + "s";
+      }
+    }, 1000);
+  }
+
+  function mountFallbackIframe(container, ad, onFirstPress) {
+    var iframe = document.createElement("iframe");
+    iframe.src =
+      "https://www.youtube.com/embed/" +
+      encodeURIComponent(ad.id) +
+      "?autoplay=0&controls=1&playsinline=1&rel=0";
+    iframe.title = ad.title;
+    iframe.setAttribute("frameborder", "0");
+    iframe.setAttribute(
+      "allow",
+      "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+    );
+    iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+    iframe.setAttribute("allowfullscreen", "");
+    container.appendChild(iframe);
+
+    // Best-effort first-press detection when YouTube JS API is unavailable
+    var handleBlur = function () {
+      if (document.activeElement === iframe) {
+        window.removeEventListener("blur", handleBlur);
+        onFirstPress();
+      }
+    };
+    window.addEventListener("blur", handleBlur);
+  }
+
+  function showAd() {
+    if (state.isOpen) return;
+    if (!document.body) {
+      document.addEventListener("DOMContentLoaded", showAd, { once: true });
+      return;
+    }
+
+    injectStyles();
+    state.isOpen = true;
+    state.hasFirstPress = false;
+    state.remainingSeconds = CONFIG.autoCloseSeconds;
+
+    var ad = selectNextAd();
+
+    var overlay = document.createElement("div");
+    overlay.id = "ta-shorts-ad-overlay";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-label", "Advertisement");
+
+    var shell = document.createElement("div");
+    shell.className = "ta-ad-shell";
+
+    var topbar = document.createElement("div");
+    topbar.className = "ta-ad-topbar";
+
+    var meta = document.createElement("div");
+    meta.className = "ta-ad-meta";
+
+    var badge = document.createElement("span");
+    badge.className = "ta-ad-badge";
+    badge.textContent = "AD";
+
+    var title = document.createElement("span");
+    title.className = "ta-ad-title";
+    title.textContent = ad.title;
+
+    meta.appendChild(badge);
+    meta.appendChild(title);
+
+    var timer = document.createElement("span");
+    timer.className = "ta-ad-timer";
+    timer.style.opacity = "0.7";
+    timer.textContent = "Press play";
+
+    topbar.appendChild(meta);
+    topbar.appendChild(timer);
+
+    var frameWrap = document.createElement("div");
+    frameWrap.className = "ta-ad-frame-wrap";
+
+    var playerHost = document.createElement("div");
+    playerHost.id = "ta-shorts-yt-player";
+    frameWrap.appendChild(playerHost);
+
+    var hint = document.createElement("div");
+    hint.className = "ta-ad-hint";
+    hint.textContent = "Tap play to start the video";
+
+    // Transparent layer enabled ONLY after the first press/play
+    var clickLayer = document.createElement("div");
+    clickLayer.className = "ta-ad-second-click-layer";
+    clickLayer.setAttribute("aria-label", "Open sponsor website");
+
+    shell.appendChild(topbar);
+    shell.appendChild(frameWrap);
+    shell.appendChild(hint);
+
+    overlay.appendChild(shell);
+    overlay.appendChild(clickLayer);
+
+    state.previousBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.body.appendChild(overlay);
+    state.overlayEl = overlay;
+
+    // Trigger fade-in
+    requestAnimationFrame(function () {
+      overlay.classList.add("ta-visible");
+    });
+
+    var triggerFirstPress = function () {
+      activateSecondPress(ad.targetUrl, timer, hint, clickLayer);
+    };
+
+    loadYouTubeApi(function (apiLoaded) {
+      if (!state.isOpen) return;
+
+      if (!apiLoaded || !window.YT || typeof window.YT.Player !== "function") {
+        frameWrap.innerHTML = "";
+        mountFallbackIframe(frameWrap, ad, triggerFirstPress);
+        return;
+      }
+
+      var playerVars = {
+        autoplay: 0, // Never autoplay; user must press play
         controls: 1,
-        rel: 0,
         playsinline: 1,
+        rel: 0,
         modestbranding: 1,
-        fs: 0,
-        iv_load_policy: 3
-      },
-      events: {
-        onStateChange: onPlayerStateChange
+        enablejsapi: 1,
+      };
+      if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+        playerVars.origin = window.location.origin;
+      }
+
+      try {
+        state.player = new window.YT.Player("ta-shorts-yt-player", {
+          videoId: ad.id,
+          playerVars: playerVars,
+          events: {
+            onStateChange: function (event) {
+              // YT.PlayerState.PLAYING === 1, BUFFERING === 3
+              if (event && (event.data === 1 || event.data === 3)) {
+                triggerFirstPress();
+              }
+            },
+          },
+        });
+      } catch (e) {
+        frameWrap.innerHTML = "";
+        mountFallbackIframe(frameWrap, ad, triggerFirstPress);
       }
     });
   }
 
-  /* ================= YT STATE HANDLER ================= */
-  function onPlayerStateChange(event) {
-    var YT = window.YT;
-    if (!YT || !YT.PlayerState) return;
-
-    var code    = event.data;
-    var PLAYING = YT.PlayerState.PLAYING;   // 1
-    var PAUSED  = YT.PlayerState.PAUSED;    // 2
-
-    // Kisi bhi non-pause state par pending redirect cancel karo
-    // (taaki user seek kare to galti se redirect na ho)
-    if (code !== PAUSED && state.pauseTimer) {
-      clearTimeout(state.pauseTimer);
-      state.pauseTimer = null;
-    }
-
-    // ► FIRST PRESS: User ne play button dabaya
-    if (code === PLAYING && !state.playDetected) {
-      state.playDetected = true;
-      startAutoAdvance();
-    }
-
-    // ► SECOND PRESS: User ne video pause ki (dubara touch)
-    if (code === PAUSED && state.playDetected && !state.redirecting) {
-      state.pauseTimer = setTimeout(function () {
-        state.pauseTimer = null;
-        redirect();
-      }, CONFIG.PAUSE_CONFIRM_DELAY);
-    }
-  }
-
-  /* ================= AUTO ADVANCE ================= */
-  function startAutoAdvance() {
-    if (state.autoTimer) clearTimeout(state.autoTimer);
-    state.autoTimer = setTimeout(function () {
-      state.autoTimer = null;
-      state.videoIndex++;
-      // Next ad auto-play (15s ke baad)
-      mountVideo(true);
-    }, CONFIG.AUTO_ADVANCE_DELAY);
-  }
-
-  /* ================= SHOW AD ================= */
-  function showAd() {
-    if (state.adShown) return;
-    state.adShown = true;
-
-    state.overlay = createOverlay();
-
-    loadYouTubeAPI(function () {
-      // Pehla ad: autoplay = FALSE (user khud play kare)
-      mountVideo(false);
-    });
-  }
-
-  /* ================= INIT ================= */
   function init() {
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', init);
-      return;
+    var now = Date.now();
+    var lastShown = parseInt(storageGet(CONFIG.storageKeys.lastShown), 10);
+
+    if (isNaN(lastShown) || now - lastShown >= CONFIG.intervalMs) {
+      // First visit or 15+ minutes have elapsed since the last ad
+      showAd();
+    } else {
+      // Schedule next ad for the remaining time until 15 minutes pass
+      scheduleNextAd(CONFIG.intervalMs - (now - lastShown));
     }
-    // 15 minute baad ad show karo
-    setTimeout(showAd, CONFIG.FIRST_AD_DELAY);
   }
 
-  init();
-
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init, { once: true });
+  } else {
+    init();
+  }
 })();
