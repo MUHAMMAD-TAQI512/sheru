@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#10131a">
+    <title>SHERU BHAI — Games & Apps</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            color-scheme: dark;
+            --page: #10131a;
+            --surface: #191d27;
+            --surface-2: #202532;
+            --line: rgba(255,255,255,.08);
+            --text: #f5f7fb;
+            --muted: #9da6b7;
+            --green: #b8f36b;
+            --purple: #a98bff;
+        }
+        * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body {
+            margin: 0;
+            color: var(--text);
+            background: radial-gradient(ellipse at 78% 0%, #26253a 0, transparent 32%), var(--page);
+            font-family: 'DM Sans', sans-serif;
+            min-height: 100vh;
+        }
+        a { color: inherit; }
+        .shell { width: min(1160px, calc(100% - 48px)); margin: 0 auto; }
+        .topbar {
+            min-height: 78px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            border-bottom: 1px solid var(--line);
+        }
+        .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+        .brand-mark {
+            width: 42px; height: 42px; display: grid; place-items: center;
+            border-radius: 14px; background: linear-gradient(140deg, var(--green), #74d4a5);
+            color: #111710; font: 800 15px 'Space Grotesk', sans-serif; letter-spacing: -1px;
+            box-shadow: 0 7px 24px rgba(184,243,107,.2);
+        }
+        .brand-name { font: 700 17px 'Space Grotesk', sans-serif; letter-spacing: -.4px; }
+        .top-link { color: var(--muted); text-decoration: none; font-size: 14px; transition: color .2s; }
+        .top-link:hover { color: var(--green); }
+        .hero {
+            position: relative; overflow: hidden; display: flex; align-items: center;
+            min-height: 315px; margin: 38px 0 48px; padding: 46px 54px;
+            border: 1px solid rgba(255,255,255,.1); border-radius: 27px;
+            background: linear-gradient(112deg, rgba(31,42,38,.98), rgba(29,31,47,.94) 58%, rgba(80,62,121,.84));
+        }
+        .hero::before, .hero::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
+        .hero::before { width: 340px; height: 340px; right: 5%; top: -160px; border: 1px solid rgba(255,255,255,.09); box-shadow: 0 0 0 35px rgba(255,255,255,.025), 0 0 0 75px rgba(255,255,255,.02); }
+        .hero::after { width: 210px; height: 210px; right: 14%; bottom: -145px; background: rgba(184,243,107,.13); filter: blur(12px); }
+        .hero-copy { position: relative; z-index: 1; max-width: 600px; }
+        .eyebrow { display: inline-flex; align-items: center; gap: 8px; color: var(--green); font-size: 12px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; }
+        .eyebrow-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px var(--green); }
+        .hero h1 { margin: 15px 0 12px; font: 700 clamp(34px, 5vw, 54px)/1.05 'Space Grotesk', sans-serif; letter-spacing: -2px; }
+        .hero p { max-width: 490px; margin: 0; color: #c2c7d2; font-size: 16px; line-height: 1.7; }
+        .hero-button { display: inline-flex; align-items: center; gap: 9px; margin-top: 25px; padding: 12px 18px; border-radius: 12px; background: var(--green); color: #172011; font-size: 14px; font-weight: 800; text-decoration: none; transition: transform .2s, box-shadow .2s; }
+        .hero-button:hover { transform: translateY(-2px); box-shadow: 0 9px 24px rgba(184,243,107,.2); }
+        .hero-art { position: absolute; right: 10%; top: 50%; z-index: 1; transform: translateY(-50%) rotate(-9deg); font-size: clamp(76px, 11vw, 130px); filter: drop-shadow(0 22px 24px rgba(0,0,0,.3)); }
+        .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 21px; }
+        .section-heading h2 { margin: 0; font: 700 25px 'Space Grotesk', sans-serif; letter-spacing: -.7px; }
+        .section-heading p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+        .result-count { color: var(--muted); font-size: 13px; white-space: nowrap; }
+        .tools { display: flex; align-items: center; gap: 12px; margin: 24px 0 26px; }
+        .search-wrap { position: relative; flex: 1; max-width: 390px; }
+        .search-wrap span { position: absolute; top: 50%; left: 15px; transform: translateY(-50%); color: #8992a3; font-size: 18px; }
+        .search-wrap input { width: 100%; height: 46px; padding: 0 15px 0 43px; border: 1px solid var(--line); border-radius: 13px; outline: none; background: var(--surface); color: var(--text); font: inherit; }
+        .search-wrap input:focus { border-color: rgba(184,243,107,.6); box-shadow: 0 0 0 3px rgba(184,243,107,.08); }
+        .filters { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+        .filters::-webkit-scrollbar { display: none; }
+        .filter-btn { flex: 0 0 auto; padding: 10px 15px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font: 600 13px 'DM Sans', sans-serif; cursor: pointer; transition: .2s; }
+        .filter-btn:hover, .filter-btn.active { border-color: var(--green); background: rgba(184,243,107,.1); color: var(--green); }
+        .games-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+        .game-card { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 19px; background: linear-gradient(145deg, rgba(30,35,47,.96), rgba(23,27,37,.96)); transition: transform .22s, border-color .22s, box-shadow .22s; }
+        .game-card:hover { transform: translateY(-4px); border-color: rgba(184,243,107,.3); box-shadow: 0 16px 35px rgba(0,0,0,.2); }
+        .game-art { position: relative; display: grid; place-items: center; height: 158px; overflow: hidden; border-radius: 13px; font-size: 62px; isolation: isolate; }
+        .game-art::before, .game-art::after { content: ''; position: absolute; z-index: -1; border-radius: 50%; }
+        .game-art::before { width: 180px; height: 180px; right: -35px; top: -80px; background: rgba(255,255,255,.1); }
+        .game-art::after { width: 120px; height: 120px; left: -45px; bottom: -70px; background: rgba(0,0,0,.15); }
+        .art-flight { background: linear-gradient(135deg, #164d75, #53a9ca); }
+        .art-avelia { background: linear-gradient(135deg, #573fa5, #d57be7); }
+        .art-ocean { background: linear-gradient(135deg, #075d7c, #31c6bd); }
+        .art-ocean2 { background: linear-gradient(135deg, #153b72, #4d81db); }
+        .art-train { background: linear-gradient(135deg, #813e35, #e99a59); }
+        .art-war { background: linear-gradient(135deg, #47543b, #a9a259); }
+        .art-sheru { background: linear-gradient(135deg, #80394e, #f19073); }
+        .art-symbol { filter: drop-shadow(0 9px 10px rgba(0,0,0,.25)); transform: translateY(-2px); }
+        .game-info { padding: 15px 3px 3px; }
+        .game-category { margin-bottom: 7px; color: var(--green); font-size: 10px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
+        .game-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+        .game-title-row h3 { margin: 0; font: 700 17px/1.25 'Space Grotesk', sans-serif; letter-spacing: -.3px; }
+        .rating { flex: 0 0 auto; color: #f6d879; font-size: 12px; font-weight: 700; }
+        .game-description { min-height: 42px; margin: 8px 0 15px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+        .card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .platform { color: #929cad; font-size: 11px; }
+        .download { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 0 13px; border: 1px solid rgba(184,243,107,.28); border-radius: 10px; background: rgba(184,243,107,.1); color: var(--green); font-size: 12px; font-weight: 800; text-decoration: none; transition: background .2s, color .2s; }
+        .download:hover { background: var(--green); color: #172011; }
+        .empty-state { display: none; padding: 42px 15px; color: var(--muted); text-align: center; border: 1px dashed var(--line); border-radius: 16px; }
+        footer { margin-top: 64px; padding: 25px 0 30px; border-top: 1px solid var(--line); color: var(--muted); text-align: center; font-size: 12px; }
+        footer strong { color: var(--text); }
+        @media (max-width: 850px) { .games-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hero-art { right: 7%; opacity: .75; } }
+        @media (max-width: 600px) {
+            .shell { width: min(100% - 30px, 500px); }
+            .topbar { min-height: 68px; }
+            .brand-name { font-size: 15px; }
+            .top-link { font-size: 12px; }
+            .hero { min-height: 320px; margin: 23px 0 38px; padding: 31px 25px; align-items: flex-start; }
+            .hero-copy { max-width: 100%; }
+            .hero p { max-width: 360px; font-size: 14px; }
+            .hero-art { right: 4%; top: auto; bottom: -15px; transform: none; font-size: 75px; opacity: .45; }
+            .section-heading h2 { font-size: 22px; }
+            .tools { align-items: stretch; flex-direction: column; }
+            .search-wrap { max-width: none; }
+            .filters { padding-bottom: 3px; }
+            .games-grid { grid-template-columns: 1fr; gap: 14px; }
+            .game-card { display: grid; grid-template-columns: 112px 1fr; gap: 13px; padding: 11px; }
+            .game-art { height: 100%; min-height: 156px; font-size: 48px; }
+            .game-info { padding: 3px 1px; display: flex; flex-direction: column; }
+            .game-title-row { display: block; }
+            .rating { display: inline-block; margin-top: 5px; }
+            .game-title-row h3 { font-size: 15px; }
+            .game-description { min-height: 0; margin: 7px 0 11px; font-size: 12px; }
+            .card-bottom { align-items: flex-end; margin-top: auto; }
+            .platform { font-size: 10px; }
+            .download { min-height: 34px; padding: 0 9px; font-size: 11px; }
+            .result-count { font-size: 11px; }
+        }
+        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+    </style>
+</head>
+<body>
+    <header class="topbar shell">
+        <a class="brand" href="#top" aria-label="SHERU BHAI home">
+            <span class="brand-mark">MT</span>
+            <span class="brand-name">SHERU BHAI</span>
+        </a>
+        <a class="top-link" href="index.html">← Back to home</a>
+    </header>
+
+    <main id="top" class="shell">
+        <section class="hero" aria-labelledby="hero-title">
+            <div class="hero-copy">
+                <span class="eyebrow"><span class="eyebrow-dot"></span> Your next adventure starts here</span>
+                <h1 id="hero-title">Play something<br> extraordinary.</h1>
+                <p>Discover games and apps made for curious minds. Pick your favorite, download it, and start playing.</p>
+                <a class="hero-button" href="#games">Explore the collection <span aria-hidden="true">↓</span></a>
+            </div>
+            <div class="hero-art" aria-hidden="true">🎮</div>
+        </section>
+
+        <section id="games" aria-labelledby="games-title">
+            <div class="section-heading">
+                <div>
+                    <h2 id="games-title">Explore games & apps</h2>
+                    <p>Handpicked adventures from SHERU BHAI</p>
+                </div>
+                <span class="result-count" id="result-count">7 titles</span>
+            </div>
+            <div class="tools">
+                <label class="search-wrap">
+                    <span aria-hidden="true">⌕</span>
+                    <input id="search" type="search" placeholder="Search games and apps..." aria-label="Search games and apps">
+                </label>
+                <div class="filters" role="group" aria-label="Filter titles">
+                    <button class="filter-btn active" type="button" data-filter="all">All</button>
+                    <button class="filter-btn" type="button" data-filter="game">Games</button>
+                    <button class="filter-btn" type="button" data-filter="app">Apps</button>
+                </div>
+            </div>
+
+            <div class="games-grid" id="games-grid">
+                
+
+                <article class="game-card" data-kind="game" data-search="sheru bhai game action adventure">
+                    <div class="game-art art-sheru"><span class="art-symbol" aria-hidden="true">🦁</span></div>
+                    <div class="game-info">
+                        <div class="game-category">3D adventure</div>
+                        <div class="game-title-row"><h3>SHERU BHAI RACING GAME</h3><span class="rating">★ 4.8</span></div>
+                        <p class="game-description">Join Sheru Bhai in a fun 3D game adventure.</p>
+                        <div class="card-bottom"><span class="platform">Android · Game</span><a class="download" href="https://github.com/MUHAMMAD-TAQI512/sheru/releases/download/v1.0.0/SHERU.apk" target="_blank" rel="noopener noreferrer" aria-label="Download SHERU BHAI">↓ Download</a></div>
+                    </div>
+                </article>
+            </div>
+            <div class="empty-state" id="empty-state">No titles found. Try a different search.</div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="shell"><strong>CREATED BY MUHAMMAD TAQI</strong><br><span>© 2026 SHERU BHAI. All rights reserved.</span></div>
+    </footer>
+
+    <script>
+        const searchInput = document.getElementById('search');
+        const cards = [...document.querySelectorAll('.game-card')];
+        const filterButtons = [...document.querySelectorAll('.filter-btn')];
+        const resultCount = document.getElementById('result-count');
+        const emptyState = document.getElementById('empty-state');
+        let activeFilter = 'all';
+
+        function updateGames() {
+            const query = searchInput.value.trim().toLowerCase();
+            let visibleCount = 0;
+
+            cards.forEach((card) => {
+                const matchesFilter = activeFilter === 'all' || card.dataset.kind === activeFilter;
+                const matchesSearch = card.dataset.search.includes(query) || card.innerText.toLowerCase().includes(query);
+                const visible = matchesFilter && matchesSearch;
+                card.hidden = !visible;
+                if (visible) visibleCount++;
+            });
+
+            resultCount.textContent = `${visibleCount} ${visibleCount === 1 ? 'title' : 'titles'}`;
+            emptyState.style.display = visibleCount ? 'none' : 'block';
+        }
+
+        searchInput.addEventListener('input', updateGames);
+        filterButtons.forEach((button) => {
+            button.addEventListener('click', () => {
+                activeFilter = button.dataset.filter;
+                filterButtons.forEach((item) => item.classList.toggle('active', item === button));
+                updateGames();
+            });
+        });
+    </script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"e3c1c9af36de41759418005494a48906","r":1,"spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>
