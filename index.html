@@ -733,7 +733,7 @@ footer{
   const pages = document.querySelectorAll('.page');
 
   function route() {
-    const path = location.pathname.replace(/\\/+$/, '') || '/';
+    const path = location.pathname.replace(/\/+$/, '') || '/';
     const id = path === '/2' ? 'page-2' : path === '/3' ? 'page-3' : 'page-home';
 
     pages.forEach(p => p.classList.toggle('active', p.id === id));
@@ -750,7 +750,7 @@ footer{
     if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
     const url = new URL(link.href, location.href);
-    if (url.origin !== location.origin || !['/', '/2', '/3'].includes(url.pathname.replace(/\\/+$/, '') || '/')) return;
+    if (url.origin !== location.origin || !['/', '/2', '/3'].includes(url.pathname.replace(/\/+$/, '') || '/')) return;
 
     event.preventDefault();
     history.pushState({}, '', url.pathname);
@@ -951,5 +951,4 @@ body{
 })();
 </script>
 
-</body>
 </html>
